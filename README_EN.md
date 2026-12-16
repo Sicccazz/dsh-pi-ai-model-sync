@@ -4,7 +4,7 @@
 
 # dsh-pi-ai-model-sync
 
-**Paste a subscription link and bring a provider's models into DSH.**
+**Paste a subscription link and bring a provider's models — with image input and reasoning levels — into DSH.**
 
 A DSH settings plugin: paste subscription / provider import links on the settings page, read the upstream model listing, map context window, input modalities and reasoning efforts into `llm-pi-ai`, and store the API key in the DSH credential store.
 
@@ -15,9 +15,36 @@ A DSH settings plugin: paste subscription / provider import links on the setting
 
 [简体中文](./README.md) | English
 
-[Highlights](#highlights) · [Quick start](#quick-start) · [Supported inputs](#supported-inputs) · [Field mapping](#field-mapping) · [Merge behavior](#merge-behavior) · [Limitations](#limitations)
+[Why not the built-in import](#why-not-the-built-in-import) · [Highlights](#highlights) · [Quick start](#quick-start) · [Supported inputs](#supported-inputs) · [Field mapping](#field-mapping) · [Merge behavior](#merge-behavior) · [Limitations](#limitations)
 
 </div>
+
+## Why not the built-in import
+
+DSH `0.3.0-rc.2`'s built-in **Fetch available models** action only pulls a list of model names from an endpoint; it does not import the models' capabilities. For relay gateways, self-hosted gateways, and any other custom route outside the installed pi-ai catalog (including catalog providers' newer model IDs), the audit found:
+
+| Model fact | What the built-in import does | Result after import |
+|---|---|---|
+| id / name / context window / max output | Reads from `GET /models` and adopts it | Works |
+| Image input (`input`) | Network parsing ignores `inputs`, `architecture.input_modalities`, `inputModalities` and `modalities.input`; adoption writes nothing when absent, so resolution falls back to the route's `defaultInput` (default `['text']`) | The Image checkbox starts unchecked, the model cannot read images, and you must enable it per model |
+| Reasoning levels (`reasoningEfforts`) | The discovery contract has no reasoning field at all; adoption never writes `reasoningEfforts`; a model outside the installed catalog resolves to `reasoning: false` | The Reasoning levels switch starts off, the model picker has no thinking levels, and you must turn it on and add levels by hand |
+| Capabilities the provider already declares | `readListing()` / `readGeminiListing()` parse only id, display name, context and output cap and drop modality and reasoning fields | Even when the gateway returns them, the built-in import drops them |
+| Capability fallback | No models.dev catalog fill | Fields the provider omits stay at conservative defaults |
+| Import entry point | Type endpoint and key, click Fetch available models, then tweak every model row by hand | No `ccswitch://`, `magpie://`, subscription URL or one-step import |
+
+This is not a misconfiguration; it follows from the data contract and defaults of the built-in import path: **it imports model names, not model capabilities**. This plugin reads upstream metadata during import and fills gaps from models.dev, writing `input` and `reasoningEfforts` into `llm-pi-ai` so you do not have to patch each model afterwards (fields declared by neither the provider nor models.dev are still never invented).
+
+<details>
+<summary><strong>Source audit references (DSH 0.3.0-rc.2, commit 5cbf6b8d61)</strong></summary>
+
+- `packages/llm/llm/src/types.ts` — `LlmDiscoveredModel` has only `id`, `name`, `contextWindow`, `maxTokens` and `inputModalities`; there is no reasoning capability field.
+- `packages/llm/llm-pi-ai/src/discovery.ts` — `readListing()` / `readGeminiListing()` parse only id, display name, context and output cap; the catalog branch returns input modalities only, never reasoning levels.
+- `packages/client/ui-settings-models/src/client/ModelListEditor.tsx` — `adopt()` copies only the fields above and never writes `reasoningEfforts`.
+- `packages/client/ui-settings-models/src/client/ModelInputTypes.tsx`, `packages/llm/llm-pi-ai/src/config.ts` — a model without `input` falls back to the route's `defaultInput`, which defaults to `['text']`.
+- `packages/llm/llm-pi-ai/src/catalog.ts` — `resolveModelReasoning()` returns `reasoning: false` when `reasoningEfforts` is absent and no installed catalog entry exists.
+- `packages/client/ui-settings-models/src/client/ModelReasoningEfforts.tsx` — the switch is on only when the model already has `reasoningEfforts`; otherwise it starts off.
+
+</details>
 
 ## Highlights
 

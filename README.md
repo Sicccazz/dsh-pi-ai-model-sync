@@ -4,7 +4,7 @@
 
 # dsh-pi-ai-model-sync
 
-**粘贴一条订阅链接，把上游模型完整接入 DSH。**
+**粘贴一条订阅链接，把上游模型连同图片能力与思考档位一起接入 DSH。**
 
 在 DSH 设置页粘贴订阅链接或供应商导入链接，自动读取上游模型列表，映射上下文窗口、输入模态与思考档位，写入 `llm-pi-ai` 配置，并把 API Key 存进 DSH 凭据库。
 
@@ -15,9 +15,36 @@
 
 简体中文 | [English](./README_EN.md)
 
-[亮点](#亮点) · [快速开始](#快速开始) · [支持的输入](#支持的输入) · [字段映射](#字段映射) · [写入与合并](#写入与合并) · [限制](#限制)
+[为什么不用原版](#为什么不用原版) · [亮点](#亮点) · [快速开始](#快速开始) · [支持的输入](#支持的输入) · [字段映射](#字段映射) · [写入与合并](#写入与合并) · [限制](#限制)
 
 </div>
+
+## 为什么不用原版
+
+DSH `0.3.0-rc.2` 自带的“获取可用模型”只是从端点拉一份模型名清单，并不会把模型能力一起导进来。对中转站、自建网关这类不在 pi-ai 内置目录里的自定义路由（以及目录里查不到的新模型 ID），审计结果如下：
+
+| 模型信息 | DSH 原版导入的行为 | 导入后的结果 |
+|---|---|---|
+| 模型 id / 名称 / 上下文窗口 / 最大输出 | 从 `GET /models` 读取并采纳 | 正常 |
+| 图片输入（`input`） | 网络解析不读取 `inputs`、`architecture.input_modalities`、`inputModalities`、`modalities.input`；采纳候选时没有值就不写，最终回退到路由的 `defaultInput`（默认 `['text']`） | 图片复选框默认关闭，模型不能读图，必须逐个模型手动勾选 |
+| 思考档位（`reasoningEfforts`） | 发现模型的接口契约里根本没有推理能力字段；采纳候选时不写 `reasoningEfforts`；不在内置目录里的模型最终得到 `reasoning: false` | 推理等级开关默认关闭，模型选择器里没有思考档位，必须手动开启再手工添加档位 |
+| 上游已声明的能力 | `readListing()` / `readGeminiListing()` 只解析 id、显示名、上下文和输出上限，丢弃上游返回的模态与推理字段 | 即使中转站已经返回能力信息，原版导入也带不进来 |
+| 能力兜底 | 没有 models.dev 目录补缺 | 上游没写的字段只能停在保守默认值 |
+| 导入入口 | 手填 endpoint 与 Key 后点“获取可用模型”，再在编辑行里逐个模型调整 | 不支持 `ccswitch://`、`magpie://`、订阅地址等一键导入 |
+
+这不是配置错误，而是原版导入链路的数据结构和默认值决定的：**它导入的是模型名，不是模型能力**。本插件在导入时直接读取上游元数据，缺失字段再从 models.dev 补齐，把 `input` 与 `reasoningEfforts` 写进 `llm-pi-ai`，不用再事后让 AI 逐个模型补配置（上游与 models.dev 都没声明的字段仍不臆造）。
+
+<details>
+<summary><strong>源码审计依据（DSH 0.3.0-rc.2，commit 5cbf6b8d61）</strong></summary>
+
+- `packages/llm/llm/src/types.ts` — `LlmDiscoveredModel` 只有 `id`、`name`、`contextWindow`、`maxTokens`、`inputModalities`，没有推理能力字段。
+- `packages/llm/llm-pi-ai/src/discovery.ts` — `readListing()` / `readGeminiListing()` 只解析 id、显示名、上下文与输出上限；内置目录分支也只返回输入模态，不返回推理等级。
+- `packages/client/ui-settings-models/src/client/ModelListEditor.tsx` — `adopt()` 只复制上述字段，不写 `reasoningEfforts`。
+- `packages/client/ui-settings-models/src/client/ModelInputTypes.tsx`、`packages/llm/llm-pi-ai/src/config.ts` — 模型未声明 `input` 时回退到路由的 `defaultInput`，默认 `['text']`。
+- `packages/llm/llm-pi-ai/src/catalog.ts` — `resolveModelReasoning()` 在未声明 `reasoningEfforts` 且无内置目录条目时返回 `reasoning: false`。
+- `packages/client/ui-settings-models/src/client/ModelReasoningEfforts.tsx` — 只有模型已有 `reasoningEfforts` 时开关才打开，否则默认关闭。
+
+</details>
 
 ## 亮点
 
