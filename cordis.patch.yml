@@ -1,0 +1,3 @@
+- insert:
+    - id: pi-ai-model-sync
+      name: '@local/dsh-pi-ai-model-sync'

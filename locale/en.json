@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Pi-ai model subscription import",
+    "description": "Paste a subscription link or provider import link on the settings page. Reads the upstream model listing, maps context window, input modalities and reasoning efforts, and writes the models and key into DSH's llm-pi-ai config.",
+    "detail": "docs/DETAIL.md"
+  }
+}

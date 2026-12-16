@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Pi-ai 模型订阅导入",
+    "description": "在设置页粘贴订阅链接或供应商导入链接，读取上游模型列表，识别上下文窗口、输入模态与思考档位，并把模型和密钥接入 DSH 的 llm-pi-ai 配置。",
+    "detail": "docs/DETAIL.md"
+  }
+}
